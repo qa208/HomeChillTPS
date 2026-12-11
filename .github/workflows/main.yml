@@ -1,0 +1,64 @@
+
+name: Build HomeChillTPS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract source ZIP
+        run: |
+          mkdir -p source
+          unzip -q HomeChillTPS-Full-Source.zip -d source
+
+      - name: Build plugin
+        run: |
+          POM=$(find source -name pom.xml | head -n 1)
+          GRADLE=$(find source -name gradlew | head -n 1)
+
+          if [ -n "$POM" ]; then
+            cd "$(dirname "$POM")"
+            mvn -B clean package
+          elif [ -n "$GRADLE" ]; then
+            cd "$(dirname "$GRADLE")"
+            chmod +x gradlew
+            ./gradlew build
+          else
+            echo "Khong tim thay Maven hoac Gradle project!"
+            exit 1
+          fi
+
+      - name: Prepare JAR
+        run: |
+          JAR=$(find source -type f -name '*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-javadoc.jar' | head -n 1)
+
+          if [ -z "$JAR" ]; then
+            echo "Khong tim thay file JAR!"
+            exit 1
+          fi
+
+          cp "$JAR" HomeChillTPS-1.0.0.jar
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: HomeChillTPS-1.0.0
+          path: HomeChillTPS-1.0.0.jar
+          
